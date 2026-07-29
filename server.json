@@ -1,0 +1,25 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.hyperping/hyperping",
+  "description": "Uptime, API, cron and server monitoring with on-call schedules, escalation policies and status pages. Query monitors, outages, uptime, MTTR and MTTA, and find out who is on call.",
+  "repository": {
+    "url": "https://github.com/hyperping/mcp-server",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "websiteUrl": "https://hyperping.com/docs/mcp",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://api.hyperping.io/v1/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer token. Create a read_only or read_write API key under Project Settings, API Keys.",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
