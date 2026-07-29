@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.hyperping/hyperping",
-  "description": "Uptime, API, cron and server monitoring with on-call schedules, escalation policies and status pages. Query monitors, outages, uptime, MTTR and MTTA, and find out who is on call.",
+  "description": "Uptime, API and server monitoring with outages, reporting, on-call and status pages.",
   "repository": {
     "url": "https://github.com/hyperping/mcp-server",
     "source": "github"
