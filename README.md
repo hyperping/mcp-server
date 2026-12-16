@@ -1,125 +1,94 @@
-# Hyperping MCP Server
+# Hyperping MCP server
 
-Official [Model Context Protocol](https://modelcontextprotocol.io) server for [Hyperping](https://hyperping.com). It exposes uptime monitoring, incident history, on-call schedules and reporting to AI agents over HTTP.
+Connect an AI client to one [Hyperping](https://hyperping.com/mcp) project. Check monitor status, investigate outages, find the on-call engineer, or prepare a status page update. Hyperping hosts the server. This repository contains the MCP Registry manifest for `com.hyperping/hyperping` and setup instructions.
 
-This is a **remote server**. There is nothing to install or self-host: point your client at the endpoint with an API key. This repository holds the registry manifest, the client configuration and the tool reference.
+[Client setup](https://hyperping.com/docs/agent-setup) · [Tool reference](https://hyperping.com/docs/mcp) · [Plain-text signatures](https://hyperping.com/mcp/llms.txt)
 
-Full documentation: [hyperping.com/docs/mcp](https://hyperping.com/docs/mcp)
+## Connect your client
 
-## Endpoint
+1. Choose the endpoint for the account that hosts your project. Register **one** remote server named `hyperping` using Streamable HTTP (JSON-RPC 2.0).
+2. Sign in with **OAuth 2.1** where supported. Choose your project and **Read only**. For CI or clients using custom headers, use a project API key instead. Both methods require an active trial or an Essentials, Pro, or Business plan.
+3. Ask the configured client to make the read-only request below. Check the counts against your dashboard.
 
-| | |
-|---|---|
-| URL | `https://api.hyperping.io/v1/mcp` |
-| Transport | Streamable HTTP, JSON-RPC 2.0 |
-| Auth | Bearer token |
-| Scope | One project per key |
-| Tools | 26 (22 read, 4 write) |
+| Dashboard | Server URL | Tools | Read | Write |
+| --- | --- | ---: | ---: | ---: |
+| [US](https://app.hyperping.io) | `https://api.hyperping.io/v1/mcp` | 70 | 47 | 23 |
+| [EU](https://eu.hyperping.io) | `https://api.eu.hyperping.io/v1/mcp` | 64 | 42 | 22 |
 
-## Quick start
+The six Logs tools are available only in the US. The examples below use the US endpoint. For an EU project, use `api.eu.hyperping.io` throughout.
 
-1. In Hyperping, go to **Project Settings, API Keys** and create a `read_only` or `read_write` key.
-2. Add the server to your MCP client (see below).
-3. Restart the client, then ask it things like "what is down right now?" or "what was our uptime on the API monitor last month?"
+### Verify access
 
-### Claude Desktop, Claude Code, Cursor, Windsurf
+> Use only Hyperping's get_status_summary tool. How many monitors are up, down, or paused? Return only the counts. If the call fails, explain why. Make no changes.
+
+Check for a successful `tools/call` result with `up`, `down`, and `paused` counts. An empty project can return zeros. The raw response may include monitor names and URLs. Keep it private.
+
+`initialize` and `tools/list` work without credentials. A listed server or HTTP 200 alone cannot confirm access. If the client returns an error, check the account region, sign-in, and plan. If it asks you to restart, run the check again in the new session.
+
+## OAuth examples
+
+- [Claude on the web or desktop](https://hyperping.com/docs/mcp/clients/claude). Add a custom connector with the regional URL and choose OAuth. Select **Connect** when prompted.
+- [Codex desktop and IDE](https://hyperping.com/docs/mcp/clients/codex). In **MCP servers**, add a Streamable HTTP server. Save, restart, and select **Authenticate** if prompted. Local Codex clients on the same host share this configuration.
+
+### Claude Code
+
+```bash
+claude mcp add --transport http hyperping https://api.hyperping.io/v1/mcp
+```
+
+Open `/mcp` and select **hyperping → Authenticate**. [Claude Code guide](https://hyperping.com/docs/mcp/clients/claude-code).
+
+### Codex CLI
+
+```bash
+codex mcp add hyperping --url https://api.hyperping.io/v1/mcp
+```
+
+If sign-in did not start, run `codex mcp login hyperping`. [Codex CLI guide](https://hyperping.com/docs/mcp/clients/codex#cli).
+
+## API keys for automation and clients using custom headers
+
+Create a read-only project key in **API Keys**. Supply `HYPERPING_API_KEY` through your secret manager or the environment inherited by the client. Never paste secrets into a chat, a repository, or a shared configuration. Do not combine a Bearer header and OAuth for the same entry.
+
+For [Cursor](https://hyperping.com/docs/mcp/clients/cursor), merge this entry into `~/.cursor/mcp.json`. Keep the variable reference literal.
 
 ```json
 {
   "mcpServers": {
     "hyperping": {
-      "type": "http",
       "url": "https://api.hyperping.io/v1/mcp",
       "headers": {
-        "Authorization": "Bearer sk_..."
+        "Authorization": "Bearer ${env:HYPERPING_API_KEY}"
       }
     }
   }
 }
 ```
 
-### stdio clients
+[VS Code and Copilot](https://hyperping.com/docs/mcp/clients/vscode) have different configuration formats. For Windsurf, Gemini CLI, OpenCode, Zed, SDKs, or a stdio bridge, see [Agent setup](https://hyperping.com/docs/agent-setup).
 
-Clients that only speak stdio can bridge through [`mcp-remote`](https://github.com/geelen/mcp-remote):
+## Tools and permissions
 
-```json
-{
-  "mcpServers": {
-    "hyperping": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "mcp-remote",
-        "https://api.hyperping.io/v1/mcp",
-        "--header",
-        "Authorization: Bearer sk_..."
-      ]
-    }
-  }
-}
-```
+Only grant write access for a specific task. Running a check sends real requests. Declaring an outage can page the on-call team. Publishing a status page incident can notify subscribers. Review the intended targets and message first. To disconnect, revoke OAuth in **Developers → Connected apps** or revoke the key in **API Keys**.
 
-## Tools
+`list_status_page_subscribers` reads confirmed subscriptions for a required `statuspage_uuid`. Filter by `channel` or `search`. Pagination starts at `page=0` with a default `limit` of 50 (maximum 100). Results can include email addresses and service selections. Phone numbers are masked. Avoid sharing personal data.
 
-### Monitors
-
-| Tool | Scope | Description |
-|---|---|---|
-| `list_monitors` | read | Paginated monitors, filterable by `up`, `down`, `paused`, `ssl_expiring`. |
-| `get_monitor` | read | One monitor by UUID. |
-| `search_monitors_by_name` | read | Case-insensitive substring search over names and URLs. |
-| `create_monitor` | write | Create an HTTP, ICMP, port or DNS monitor. |
-| `update_monitor` | write | Patch a monitor. Unspecified fields are preserved. |
-| `pause_monitor` | write | Stop checks and alerts for a monitor. |
-| `resume_monitor` | write | Resume a paused monitor. |
-
-`delete_monitor` is deliberately not exposed. Use the dashboard or the REST API.
-
-### Status and outages
-
-| Tool | Scope | Description |
-|---|---|---|
-| `get_status_summary` | read | Up, down and paused counts, plus what is currently down and since when. |
-| `list_outages` | read | Paginated outages, filterable by status, type or search term. |
-| `get_outage` | read | One outage, with acknowledgements, description and root cause. |
-| `get_outage_timeline` | read | Detection, cross-region verification, alert dispatch, acknowledgement, resolution. |
-| `get_monitor_outages` | read | Outages scoped to a single monitor. |
-
-### Reporting
-
-| Tool | Scope | Description |
-|---|---|---|
-| `get_monitor_uptime` | read | Uptime percentage over a window, by hour, day, week or month. |
-| `get_monitor_response_time` | read | Latency trend over a window. |
-| `get_monitor_mttr` | read | Mean time to resolve, in seconds. |
-| `get_monitor_mtta` | read | Mean time to acknowledge, in seconds. |
-
-### Diagnostics
-
-| Tool | Scope | Description |
-|---|---|---|
-| `get_monitor_anomalies` | read | Flapping, latency spikes and other detected anomalies. |
-| `get_monitor_http_logs` | read | Recent HTTP probe logs, filterable by level. |
-| `list_recent_alerts` | read | Up and down notifications over a date range. |
-
-### On-call
-
-| Tool | Scope | Description |
-|---|---|---|
-| `list_on_call_schedules` | read | All schedules, with rotation config and current on-call. |
-| `get_on_call_schedule` | read | One schedule, with full rotation detail and linked policies. |
-| `list_escalation_policies` | read | All escalation policies in the project. |
-| `get_escalation_policy` | read | One policy, with step sequence, schedules and contact channels. |
-| `list_team_members` | read | Project users, to resolve IDs coming from schedules and policies. |
-
-To answer "who is on call for monitor X?", chain `get_monitor`, `get_escalation_policy`, `get_on_call_schedule`, `list_team_members`.
-
-### Integrations
-
-| Tool | Scope | Description |
-|---|---|---|
-| `list_integrations` | read | Slack, Telegram, Discord, PagerDuty, OpsGenie, Teams, webhook and others. |
-| `get_integration` | read | One integration, with its channel-specific config. |
+| Area | Read tools | Write tools |
+| --- | --- | --- |
+| Monitors | `list_monitors`, `get_monitor`, `search_monitors_by_name` | `create_monitor`, `update_monitor`, `pause_monitor`, `resume_monitor`, `run_check_now` |
+| Uptime and reporting | `get_status_summary`, `get_monitor_uptime`, `get_monitor_response_time`, `get_monitor_mttr`, `get_monitor_mtta`, `get_project_report` | None |
+| Incidents | `list_outages`, `get_outage`, `get_outage_timeline`, `get_monitor_outages`, `get_outage_alerts` | `create_outage`, `acknowledge_outage`, `escalate_outage`, `resolve_outage` |
+| Observability | `get_monitor_anomalies`, `get_monitor_http_logs`, `list_recent_alerts`, `get_outage_checks`, `find_correlated_outages`, `get_recent_changes` | None |
+| On-call | `get_on_call_now`, `list_on_call_schedules`, `get_on_call_schedule`, `list_escalation_policies`, `get_escalation_policy`, `list_team_members` | None |
+| Integrations | `list_integrations`, `get_integration` | None |
+| Healthchecks | `list_healthchecks`, `get_healthcheck` | None |
+| Servers | `list_servers`, `get_server` | None |
+| Browser checks | `list_browser_runs`, `get_browser_run` | None |
+| Logs (US only) | `search_logs`, `get_outage_logs`, `summarize_log_errors`, `list_log_dashboards`, `run_log_chart` | `create_log_dashboard_from_template` |
+| Audit log | `list_audit_log` | None |
+| Status pages | `list_status_pages`, `get_status_page`, `list_status_page_subscribers` | `create_status_page`, `update_status_page`, `add_status_page_services`, `remove_status_page_services` |
+| Status page incidents | `list_status_page_incidents`, `get_status_page_incident` | `create_status_page_incident`, `add_status_page_incident_update`, `resolve_status_page_incident`, `update_status_page_incident`, `edit_status_page_incident_update` |
+| Maintenance | `list_maintenance_windows`, `get_maintenance_window` | `create_maintenance_window`, `update_maintenance_window`, `complete_maintenance_window`, `cancel_maintenance_window` |
 
 ## Rate limits
 
@@ -131,7 +100,7 @@ Limits apply per project, and both windows are enforced.
 | `tools/list` | 30 | 200 |
 | `tools/call` | 60 | 600 |
 
-Open the session once and reuse it rather than calling `initialize` per request. Exceeding a limit returns a JSON-RPC error with a `retry_after_seconds` hint.
+Call `initialize` once per session and reuse the session for subsequent requests. Exceeding a limit returns a JSON-RPC error with a `retry_after_seconds` hint.
 
 ## Machine-readable spec
 
