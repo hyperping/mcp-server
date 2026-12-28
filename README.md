@@ -1,5 +1,7 @@
 # Hyperping MCP server
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-hyperping-mcp-server-884546c3/badge.svg)](https://www.tensorblock.co/mcp/servers/github-hyperping-mcp-server-884546c3)
+
 Connect an AI client to one [Hyperping](https://hyperping.com/mcp) project. Check monitor status, investigate outages, find the on-call engineer, or prepare a status page update. Hyperping hosts the server. This repository contains the MCP Registry manifest for `com.hyperping/hyperping` and setup instructions.
 
 [Client setup](https://hyperping.com/docs/agent-setup) · [Tool reference](https://hyperping.com/docs/mcp) · [Plain-text signatures](https://hyperping.com/mcp/llms.txt)
